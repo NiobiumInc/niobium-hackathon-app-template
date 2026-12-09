@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Copy this folder to the build VM and run a command there.
+# Copy this folder to the build VM, run a command there, and copy results back.
 # Usage: ./vm.sh "<command>"     e.g.  ./vm.sh "./run_test.sh --sim"
-#        ./vm.sh --pull <path>   copy a file or folder from the VM back here
+#        ./vm.sh --pull <path>   fetch a git-ignored file or folder from the VM
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -10,13 +10,19 @@ cd "$(dirname "$0")"
 : "${VM_HOST:?Set VM_HOST in vm.env, e.g. VM_HOST=fog@1.2.3.4}"
 [ $# -gt 0 ] || { echo "Usage: ./vm.sh \"<command>\"  |  ./vm.sh --pull <path>" >&2; exit 2; }
 
+# vm.env holds the VM's address; it must stay out of the repository.
+grep -qxF vm.env .gitignore 2>/dev/null || {
+    echo ".gitignore must contain the line 'vm.env'. Restore it (append to .gitignore, never replace it)." >&2
+    exit 2
+}
+
 # The app lands in ~/apps/<this folder's name> on the VM.
 APP="apps/$(basename "$PWD")"
 APP_Q=$(printf %q "$APP")
 NC="${VM_NIOBIUM_CLIENT_DIR:-\$HOME/niobium-client}"
 
-# --pull: the sync below is one-way, so files a command creates on the VM
-# only reach this machine when pulled.
+# Files matched by .gitignore (build output, keys, ciphertexts) are never
+# copied in either direction and persist on the VM; --pull fetches one of them.
 if [ "$1" = "--pull" ]; then
     [ $# -eq 2 ] || { echo "Usage: ./vm.sh --pull <path>" >&2; exit 2; }
     P="${2%/}"
@@ -24,18 +30,26 @@ if [ "$1" = "--pull" ]; then
     exec rsync -az "$VM_HOST:$APP_Q/$(printf %q "$P")" "$(dirname "$P")/"
 fi
 
-# 1. Copy source to the VM. Files matched by .gitignore (build output, keys,
-#    ciphertexts) are neither copied nor deleted, so they persist on the VM.
-#    Anything else on the VM that is not in this folder is deleted.
+SYNC=(rsync -az --exclude .git --exclude .claude --exclude .agents --exclude .venv
+      --exclude vm.env --exclude-from=.gitignore)
+
+# 1. Copy source to the VM. Anything there that is neither in this folder nor
+#    git-ignored is deleted, so the VM mirrors this folder.
 ssh "$VM_HOST" "mkdir -p $APP_Q"
-rsync -az --delete --exclude .git --exclude .claude --exclude .agents --exclude .venv \
-      --exclude-from=.gitignore ./ "$VM_HOST:$APP_Q/"
+"${SYNC[@]}" --delete ./ "$VM_HOST:$APP_Q/"
 
 # 2. Run the command there against the VM's niobium-client build. The exports
 #    let cmake's find_package and local simulator replay find that build
 #    without any path being passed from this machine.
+rc=0
 ssh "$VM_HOST" "cd $APP_Q && \
   export NIOBIUM_CLIENT_DIR=$NC PATH=\$HOME/.local/bin:\$PATH && \
   export CMAKE_PREFIX_PATH=\$NIOBIUM_CLIENT_DIR/vendor/lib/niobium-client:\$NIOBIUM_CLIENT_DIR/vendor/lib/openfhe && \
   export NBCC_FHETCH_SIM=\$NIOBIUM_CLIENT_DIR/vendor/lib/niobium-client/bin/fhetch_sim && \
-  bash -c $(printf %q "$*")"
+  bash -c $(printf %q "$*")" || rc=$?
+
+# 3. Copy back files the command created or changed. Never deletes here, and
+#    never overwrites a file edited on this machine while the command ran.
+"${SYNC[@]}" -u "$VM_HOST:$APP_Q/" ./ || echo "vm.sh: copying results back from the VM failed" >&2
+
+exit "$rc"

@@ -9,11 +9,12 @@ Run every build, run and test command through `./vm.sh`:
 
 ```bash
 ./vm.sh "<command>"          # e.g. ./vm.sh "./run_test.sh --sim"
-./vm.sh --pull <path>        # copy a file or folder from the VM back here
+./vm.sh --pull <path>        # fetch a git-ignored file or folder from the VM
 ```
 
-`vm.sh` copies this folder to the VM, then runs the command there. Output and
-the exit code come back unchanged. On the VM it sets `NIOBIUM_CLIENT_DIR`,
+`vm.sh` copies this folder to the VM, runs the command there, then copies back
+any file the command created or changed. Output and the exit code come back
+unchanged. On the VM it sets `NIOBIUM_CLIENT_DIR`,
 `CMAKE_PREFIX_PATH` (so `find_package(NiobiumFhetch)` and OpenFHE resolve with
 no `-D` flags) and `NBCC_FHETCH_SIM`, and puts `fog` on `PATH`.
 
@@ -33,27 +34,30 @@ no `-D` flags) and `NBCC_FHETCH_SIM`, and puts `fog` on `PATH`.
 
 ## Rules that differ from the skill's defaults
 
-- **`~/niobium-client` on the VM is read-only for you.** Read anything in it
-  freely (headers, examples, docs) and build against it. Never create or change
-  files inside it: do not run `make` or `cmake` there, and run its example
-  programs from your app folder, since they write their output to the current
-  directory. It is a shared, prebuilt install.
+- **`~/niobium-client` on the VM is read-only.** Read anything in it freely
+  (headers, examples, docs) and build against it. Never create or change files
+  inside it, and do not run `make` or `cmake` there. It is a prebuilt install.
+- **Running niobium-client's example programs is fine** when the user wants
+  to. They write keys and results into the current directory, so run them from
+  the app folder (e.g. `./vm.sh '$NIOBIUM_CLIENT_DIR/build/examples/mult_client build/mult_keys 7 13'`)
+  and tell the user where the output went.
 - **Paths to niobium-client are VM paths.** A variable such as
   `NC="${NIOBIUM_CLIENT_DIR:-/opt/niobium-client}"` expands on this machine to
   the wrong value. Either rely on the exported `CMAKE_PREFIX_PATH` (plain
   `cmake -S . -B build && cmake --build build -j` works), or single-quote the
   command so `$NIOBIUM_CLIENT_DIR` expands on the VM.
-- **The copy is one-way.** A file a command creates on the VM is deleted by the
-  next `./vm.sh` call unless `.gitignore` matches it, and it never appears here
-  on its own. Create files that belong in the repository (data, models, twin
-  outputs) on this machine, or fetch them with `./vm.sh --pull <path>` in the
-  same step that creates them.
+- **This folder is the source of truth.** Files a command creates or changes
+  on the VM are copied back here after it finishes. Git-ignored files are the
+  exception: they stay on the VM and are never copied either way (use
+  `./vm.sh --pull <path>` to fetch one). Delete or rename files here, not on
+  the VM; a file removed only on the VM is restored by the next call.
 - **Design scripts (Python, numpy)** can run on the VM through `./vm.sh`
-  (numpy is installed there) or locally in a `.venv`. Their outputs follow the
-  one-way rule above.
+  (numpy is installed there) or locally in a `.venv`. For other Python
+  packages, create a `.venv` on the VM; do not install system-wide.
 - **Append to `.gitignore`, never replace it.** It keeps `vm.env` (the VM's
-  address) out of the repository. Keep build output, key material, ciphertexts
-  and traces git-ignored so they stay on the VM.
+  address) out of the repository, and `vm.sh` refuses to run without that
+  line. Keep build output, key material, ciphertexts and traces git-ignored so
+  they stay on the VM.
 - **`README.md` is yours to replace** with the app's own README. Leave
   `SETUP.md` as it is.
 - **If a run aborts after `fog submit`**, check `./vm.sh "fog list | tail -5"`
