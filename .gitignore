@@ -1,0 +1,8 @@
+# Per-user VM address
+vm.env
+
+# Build output and generated FHE artifacts: these stay on the VM
+build/
+*.fhex
+
+.DS_Store
