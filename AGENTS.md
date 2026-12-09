@@ -9,12 +9,46 @@ Run every build, run and test command through `./vm.sh`:
 
 ```bash
 ./vm.sh "<command>"          # e.g. ./vm.sh "./run_test.sh --sim"
+./vm.sh --pull <path>        # copy a file or folder from the VM back here
 ```
 
-`vm.sh` copies this folder to the VM, then runs the command there with
-`NIOBIUM_CLIENT_DIR` set, so a generated `run.sh` uses its local (non-container)
-mode. Output and the exit code come back unchanged.
+`vm.sh` copies this folder to the VM, then runs the command there. Output and
+the exit code come back unchanged. On the VM it sets `NIOBIUM_CLIENT_DIR`,
+`CMAKE_PREFIX_PATH` (so `find_package(NiobiumFhetch)` and OpenFHE resolve with
+no `-D` flags) and `NBCC_FHETCH_SIM`, and puts `fog` on `PATH`.
 
-Files matched by `.gitignore` are not copied and persist on the VM between
-runs. Keep build output, key material, ciphertexts and traces git-ignored so
-they stay on the VM and out of the repository.
+## Answers to the FHE design skill's setup questions
+
+- **Build environment:** a local niobium-client build, not the container. The
+  checkout is `$HOME/niobium-client` on the VM and is already built. Searching
+  this machine for it finds nothing; that is expected. Generate `run.sh` with
+  `MODE_DEFAULT=local`.
+- **Environment smoke test (Stage 0):** already done. Skip it.
+- **Execution:** run everything yourself through `./vm.sh`.
+- **Fog target:** the FPGA (`--target=FOG`).
+
+## Rules that differ from the skill's defaults
+
+- **Never write inside `~/niobium-client` on the VM.** Do not run `make`,
+  `cmake` or any example there, and do not `cd` into it to run something that
+  writes output. It is a shared, prebuilt install.
+- **Paths to niobium-client are VM paths.** A variable such as
+  `NC="${NIOBIUM_CLIENT_DIR:-/opt/niobium-client}"` expands on this machine to
+  the wrong value. Either rely on the exported `CMAKE_PREFIX_PATH` (plain
+  `cmake -S . -B build && cmake --build build -j` works), or single-quote the
+  command so `$NIOBIUM_CLIENT_DIR` expands on the VM.
+- **The copy is one-way.** A file a command creates on the VM is deleted by the
+  next `./vm.sh` call unless `.gitignore` matches it, and it never appears here
+  on its own. Create files that belong in the repository (data, models, twin
+  outputs) on this machine, or fetch them with `./vm.sh --pull <path>` in the
+  same step that creates them.
+- **Design scripts (Python, numpy)** can run on the VM through `./vm.sh`
+  (numpy is installed there) or locally in a `.venv`. Their outputs follow the
+  one-way rule above.
+- **Append to `.gitignore`, never replace it.** It keeps `vm.env` (the VM's
+  address) out of the repository. Keep build output, key material, ciphertexts
+  and traces git-ignored so they stay on the VM.
+- **`README.md` is yours to replace** with the app's own README. Leave
+  `SETUP.md` as it is.
+- **If a run aborts after `fog submit`**, check `./vm.sh "fog list | tail -5"`
+  and release any job left in flight with `fog cancel <id>`.
