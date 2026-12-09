@@ -23,15 +23,21 @@ no `-D` flags) and `NBCC_FHETCH_SIM`, and puts `fog` on `PATH`.
   checkout is `$HOME/niobium-client` on the VM and is already built. Searching
   this machine for it finds nothing; that is expected. Generate `run.sh` with
   `MODE_DEFAULT=local`.
+- **Implementation path:** OpenFHE (C++). Do not use the nb DSL for this
+  event, even where the skill recommends it for newcomers. Do not ask the user
+  this question; if they ask for the DSL themselves, tell them it is not
+  supported on the event VMs and to check with an event moderator.
 - **Environment smoke test (Stage 0):** already done. Skip it.
 - **Execution:** run everything yourself through `./vm.sh`.
 - **Fog target:** the FPGA (`--target=FOG`).
 
 ## Rules that differ from the skill's defaults
 
-- **Never write inside `~/niobium-client` on the VM.** Do not run `make`,
-  `cmake` or any example there, and do not `cd` into it to run something that
-  writes output. It is a shared, prebuilt install.
+- **`~/niobium-client` on the VM is read-only for you.** Read anything in it
+  freely (headers, examples, docs) and build against it. Never create or change
+  files inside it: do not run `make` or `cmake` there, and run its example
+  programs from your app folder, since they write their output to the current
+  directory. It is a shared, prebuilt install.
 - **Paths to niobium-client are VM paths.** A variable such as
   `NC="${NIOBIUM_CLIENT_DIR:-/opt/niobium-client}"` expands on this machine to
   the wrong value. Either rely on the exported `CMAKE_PREFIX_PATH` (plain
