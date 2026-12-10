@@ -14,6 +14,17 @@ Run every build, run and test command through `./vm.sh`:
 ./vm.sh --pull <path>        # fetch a git-ignored file or folder from the VM
 ```
 
+**On Windows use `.\vm.cmd` wherever this file says `./vm.sh`.** It takes the
+same arguments and behaves the same, and needs no WSL: `.\vm.cmd "<command>"`
+and `.\vm.cmd --pull <path>`. Wrap the command in one pair of quotes and do
+not put double quotes inside it. In PowerShell use single quotes around a
+command that contains `$`, so the variable is expanded on the VM:
+`.\vm.cmd 'ls $NIOBIUM_CLIENT_DIR/build/examples'`. For anything longer, put
+the commands in a script file in this folder and run that file. From Git Bash,
+call `powershell -NoProfile -ExecutionPolicy Bypass -File vm.ps1 '<command>'`.
+Scripts written on Windows are fixed up on the VM (line endings, executable
+bit), so they run as they are.
+
 `vm.sh` copies this folder to the VM, runs the command there, then copies back
 any file the command created or changed. Output and the exit code come back
 unchanged. On the VM it sets `NIOBIUM_CLIENT_DIR`,

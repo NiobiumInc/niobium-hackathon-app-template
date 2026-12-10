@@ -22,9 +22,11 @@ fi || {
     exit 2
 }
 
-# The app lands in ~/apps/<this folder's name> on the VM.
-APP="apps/$(basename "$PWD")"
-APP_Q=$(printf %q "$APP")
+# The app lands in ~/apps/<this folder's name> on the VM. Characters outside
+# letters, digits, dot, dash and underscore become "_", so the remote path
+# never needs quoting (rsync versions disagree on how to quote it).
+NAME=$(basename "$PWD")
+APP="apps/${NAME//[^A-Za-z0-9._-]/_}"
 NC="${VM_NIOBIUM_CLIENT_DIR:-\$HOME/niobium-client}"
 
 # Files matched by .gitignore (build output, keys, ciphertexts) are never
@@ -32,8 +34,9 @@ NC="${VM_NIOBIUM_CLIENT_DIR:-\$HOME/niobium-client}"
 if [ "$1" = "--pull" ]; then
     [ $# -eq 2 ] || { echo "Usage: ./vm.sh --pull <path>" >&2; exit 2; }
     P="${2%/}"
-    mkdir -p "$(dirname "$P")"
-    exec rsync -az "$VM_HOST:$APP_Q/$(printf %q "$P")" "$(dirname "$P")/"
+    set -o pipefail
+    ssh "$VM_HOST" "cd $APP && tar -czf - -- $(printf %q "$P")" | tar -xzf -
+    exit
 fi
 
 # A top-level niobium-client/ (a vendored copy or submodule) never travels:
@@ -47,14 +50,14 @@ SYNC=(rsync -az --exclude .git --exclude .claude --exclude .agents --exclude .ve
 
 # 1. Copy source to the VM. Anything there that is neither in this folder nor
 #    git-ignored is deleted, so the VM mirrors this folder.
-ssh "$VM_HOST" "mkdir -p $APP_Q"
-"${SYNC[@]}" --delete ./ "$VM_HOST:$APP_Q/"
+ssh "$VM_HOST" "mkdir -p $APP"
+"${SYNC[@]}" --delete ./ "$VM_HOST:$APP/"
 
 # 2. Run the command there against the VM's niobium-client build. The exports
 #    let cmake's find_package and local simulator replay find that build
 #    without any path being passed from this machine.
 rc=0
-ssh "$VM_HOST" "cd $APP_Q && \
+ssh "$VM_HOST" "cd $APP && \
   export NIOBIUM_CLIENT_DIR=$NC PATH=\$HOME/.local/bin:\$PATH && \
   export CMAKE_PREFIX_PATH=\$NIOBIUM_CLIENT_DIR/vendor/lib/niobium-client:\$NIOBIUM_CLIENT_DIR/vendor/lib/openfhe && \
   export NBCC_FHETCH_SIM=\$NIOBIUM_CLIENT_DIR/vendor/lib/niobium-client/bin/fhetch_sim && \
@@ -62,6 +65,6 @@ ssh "$VM_HOST" "cd $APP_Q && \
 
 # 3. Copy back files the command created or changed. Never deletes here, and
 #    never overwrites a file edited on this machine while the command ran.
-"${SYNC[@]}" -u "$VM_HOST:$APP_Q/" ./ || echo "vm.sh: copying results back from the VM failed" >&2
+"${SYNC[@]}" -u "$VM_HOST:$APP/" ./ || echo "vm.sh: copying results back from the VM failed" >&2
 
 exit "$rc"
