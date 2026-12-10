@@ -36,13 +36,19 @@ no `-D` flags) and `NBCC_FHETCH_SIM`, and puts `fog` on `PATH`.
 
 ## Rules that differ from the skill's defaults
 
-- **`~/niobium-client` on the VM is read-only.** Read anything in it freely
-  (headers, examples, docs) and build against it. Never create or change files
-  inside it, and do not run `make` or `cmake` there. It is a prebuilt install.
-- **Running niobium-client's example programs is fine** when the user wants
-  to. They write keys and results into the current directory, so run them from
-  the app folder (e.g. `./vm.sh '$NIOBIUM_CLIENT_DIR/build/examples/mult_client build/mult_keys 7 13'`)
-  and tell the user where the output went.
+- **Avoid changing `~/niobium-client` on the VM.** It is the prebuilt client
+  everything runs against, and rebuilding it takes a long time, so a broken
+  build can cost the user a large part of the event. Read anything in it
+  freely (headers, examples, docs) and build against it. Do not edit its
+  source, switch its version (`git checkout`, `git pull`, submodule updates)
+  or rebuild it (`make release`, `make clean`). If the user asks for one of
+  those, tell them about the rebuild risk before doing it.
+- **Running niobium-client's examples and tests is fine** when the user wants
+  to. Example programs write keys and results into the current directory, so
+  run them from the app folder (e.g.
+  `./vm.sh '$NIOBIUM_CLIENT_DIR/build/examples/mult_client build/mult_keys 7 13'`).
+  The client's own test targets write their output inside `~/niobium-client`.
+  Tell the user where the output went.
 - **Paths to niobium-client are VM paths.** A variable such as
   `NC="${NIOBIUM_CLIENT_DIR:-/opt/niobium-client}"` expands on this machine to
   the wrong value. Either rely on the exported `CMAKE_PREFIX_PATH` (plain
@@ -53,9 +59,12 @@ no `-D` flags) and `NBCC_FHETCH_SIM`, and puts `fog` on `PATH`.
   exception: they stay on the VM and are never copied either way (use
   `./vm.sh --pull <path>` to fetch one). Delete or rename files here, not on
   the VM; a file removed only on the VM is restored by the next call.
-- **Design scripts (Python, numpy)** can run on the VM through `./vm.sh`
-  (numpy is installed there) or locally in a `.venv`. For other Python
-  packages, create a `.venv` on the VM; do not install system-wide.
+- **Design scripts (Python, numpy)** can run on the VM through `./vm.sh` or
+  on this machine. Where a package such as numpy is missing, create a `.venv`
+  in the app folder (`python3 -m venv .venv && .venv/bin/pip install numpy`)
+  and run with `.venv/bin/python`, or activate it in the same command as the
+  script that needs it. Do not install system-wide. `.venv` is never copied
+  between this machine and the VM, so each side needs its own.
 - **Append to `.gitignore`, never replace it.** It keeps `vm.env` (the VM's
   address) out of the repository, and `vm.sh` refuses to run without that
   line. Keep build output, key material, ciphertexts and traces git-ignored so
@@ -107,8 +116,8 @@ continue it instead of adopting it:
   `time`. Guard that call with `[ -x /usr/bin/time ]` and run the server
   without it otherwise.
 - **Regenerate git-ignored inputs when `run_test.sh` asks for them** (for
-  example `./vm.sh "python3 design/design.py"`). A script that needs more
-  than numpy runs from a `.venv` on the VM. Regenerating can rewrite tracked
+  example `./vm.sh "python3 design/design.py"`). If its Python
+  packages are missing on the VM, use a `.venv` there. Regenerating can rewrite tracked
   model or data files with last-digit differences; show the user that diff
   and let them decide whether to keep it.
 - **For a change to the app,** enter the skill at the earliest stage the
@@ -150,12 +159,12 @@ continue it instead of adopting it:
   must be 65536 (`SetRingDim(65536)`), otherwise the program stops with
   "Ring dimension N is not compatible with Niobium Hardware". The output of
   the original program is the reference to compare to.
-- **A project that already uses niobium-client** must not build the client:
-  do not run project scripts that call `make -C <client>` or
+- **A project that already uses niobium-client** should not rebuild the
+  client: do not run project scripts that call `make -C <client>` or
   `git submodule update` (for the Fog starter kit: `scripts/build_task.sh`,
   `scripts/setup.sh --build`). Run only the project's own cmake step, pointed
   at the VM's client (starter kit: `cmake -S . -B build -DNIOBIUM_SDK_BUILD=ON
   -DNB_CLIENT_DIR="$NIOBIUM_CLIENT_DIR"`, single-quoted for `vm.sh`). The
   VM's client can be newer than the version the project pinned; when the same
-  code now fails at run time, change the project's code, and tell the user
-  what changed. The client on the VM cannot be replaced.
+  code now fails at run time, change the project's code and tell the user
+  what changed, in preference to switching the VM's client to another version.
