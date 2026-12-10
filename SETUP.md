@@ -6,6 +6,20 @@ login. If you have trouble getting connected to it, talk to an event moderator.
 ## Once
 
 1. Create your repository from this template and clone it to your laptop.
+
+   Already have a project? Keep its repository and add the template to it
+   instead (run in your project's folder, with a clone of this template
+   beside it):
+
+   ```bash
+   T=../niobium-hackathon-app-template
+   cp -n $T/vm.sh $T/vm.env.example $T/AGENTS.md $T/CLAUDE.md $T/SETUP.md .
+   cat $T/.gitignore >> .gitignore       # append; keep your own lines
+   ```
+
+   `cp -n` does not overwrite. If your project already has an `AGENTS.md`,
+   append the template's to it; if it has a `CLAUDE.md`, add the line
+   `@AGENTS.md` to it. Then continue with step 2 in your project's folder.
 2. Let your laptop log in to your VM without a password prompt (run this in
    your own terminal; the username is always `fog`):
 

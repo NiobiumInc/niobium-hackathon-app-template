@@ -11,8 +11,14 @@ cd "$(dirname "$0")"
 [ $# -gt 0 ] || { echo "Usage: ./vm.sh \"<command>\"  |  ./vm.sh --pull <path>" >&2; exit 2; }
 
 # vm.env holds the VM's address; it must stay out of the repository.
-grep -qxF vm.env .gitignore 2>/dev/null || {
-    echo ".gitignore must contain the line 'vm.env'. Restore it (append to .gitignore, never replace it)." >&2
+# In a git repository ask git itself, so an existing project's own pattern
+# (/vm.env, *.env) counts and a later '!vm.env' does not slip through.
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git check-ignore -q --no-index vm.env
+else
+    grep -qxF vm.env .gitignore 2>/dev/null
+fi || {
+    echo "vm.env is not git-ignored. Add the line 'vm.env' to .gitignore (append, never replace it)." >&2
     exit 2
 }
 
@@ -32,6 +38,11 @@ fi
 
 SYNC=(rsync -az --exclude .git --exclude .claude --exclude .agents --exclude .venv
       --exclude vm.env --exclude-from=.gitignore)
+# Optional .vmignore: more paths that never travel in either direction, for
+# things git tracks but the VM does not need (a vendored niobium-client
+# submodule, large data, binaries built for this machine). Same syntax as
+# the simple patterns in .gitignore.
+[ -f .vmignore ] && SYNC+=(--exclude-from=.vmignore)
 
 # 1. Copy source to the VM. Anything there that is neither in this folder nor
 #    git-ignored is deleted, so the VM mirrors this folder.
