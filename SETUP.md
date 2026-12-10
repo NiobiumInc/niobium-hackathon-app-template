@@ -6,6 +6,10 @@ login. If you have trouble getting connected to it, talk to an event moderator.
 These steps are for macOS and Linux. On Windows, use the same steps with the
 commands under [Windows](#windows) below; no WSL or extra install is needed.
 
+Your laptop needs `git`, `ssh` and `rsync`. macOS includes all three. Most
+Linux systems do too; if `rsync` is missing, install it first (Debian or
+Ubuntu: `sudo apt install rsync`). Step 4 uses `npx`, which comes with Node.js.
+
 ## Once
 
 1. Create your repository from this template and clone it to your laptop.

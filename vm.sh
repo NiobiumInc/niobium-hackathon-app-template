@@ -9,6 +9,9 @@ cd "$(dirname "$0")"
 . ./vm.env
 : "${VM_HOST:?Set VM_HOST in vm.env, e.g. VM_HOST=fog@1.2.3.4}"
 [ $# -gt 0 ] || { echo "Usage: ./vm.sh \"<command>\"  |  ./vm.sh --pull <path>" >&2; exit 2; }
+for tool in ssh rsync; do
+    command -v "$tool" >/dev/null || { echo "'$tool' is not installed on this machine. Install it (Debian/Ubuntu: sudo apt install $tool) and run again." >&2; exit 2; }
+done
 
 # vm.env holds the VM's address; it must stay out of the repository.
 # In a git repository ask git itself, so an existing project's own pattern
