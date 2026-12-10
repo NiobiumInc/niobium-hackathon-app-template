@@ -19,15 +19,10 @@ login. If you have trouble getting connected to it, talk to an event moderator.
 
    `cp -n` does not overwrite. If your project already has an `AGENTS.md`,
    append the template's to it; if it has a `CLAUDE.md`, add the line
-   `@AGENTS.md` to it. If your project contains its own copy of
-   niobium-client (a `niobium-client/` folder or git submodule) or large data
-   files, keep them off the VM before step 3:
-
-   ```bash
-   echo "niobium-client/" >> .vmignore
-   ```
-
-   Then continue with step 2 in your project's folder.
+   `@AGENTS.md` to it. A `niobium-client/` folder or submodule in your project
+   is never copied to the VM, which has its own. If your project has other
+   large files the VM does not need, list them in a `.vmignore` file before
+   step 3. Then continue with step 2 in your project's folder.
 2. Let your laptop log in to your VM without a password prompt (run this in
    your own terminal; the username is always `fog`):
 

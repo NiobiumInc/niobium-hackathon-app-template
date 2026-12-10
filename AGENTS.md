@@ -99,9 +99,8 @@ continue it instead of adopting it:
 - **Skip the README's environment section.** Pulling the Docker image,
   `git submodule update`, `make release` and exporting
   `NIOBIUM_CLIENT_DIR=$PWD/niobium-client` are for the machine the app was
-  built on. A vendored `niobium-client/` goes in `.vmignore` before the first
-  `./vm.sh` run; if it was uploaded already, also remove the copy there with
-  `./vm.sh "rm -rf niobium-client"`.
+  built on. A vendored `niobium-client/` at the top of the project is never
+  copied to the VM, so nothing there can build or use it.
 - **If `run_test.sh` stops at the server step with
   `/usr/bin/time: No such file or directory`** (the message can be hidden in
   `run_*/server_time.txt`, leaving only exit code 127), the VM has no GNU
@@ -126,9 +125,11 @@ continue it instead of adopting it:
   Anything a command creates on the VM that is not git-ignored is copied back
   and replaces the local file of the same name (for example a binary built
   for this machine in the source folder).
-- **Paths git tracks but the VM does not need** (a vendored `niobium-client`
-  submodule, large data) go in `.vmignore`, one pattern per line; `vm.sh`
-  then leaves them out in both directions. A path added to `.vmignore` after
+- **A top-level `niobium-client/` folder or submodule is never copied to the
+  VM**; `vm.sh` skips it. The VM's own client is the only one used.
+- **Other paths git tracks but the VM does not need** (large data) go in
+  `.vmignore`, one pattern per line; `vm.sh` then leaves them out in both
+  directions. A path added to `.vmignore` after
   it was uploaded stays on the VM until you remove it there
   (`./vm.sh "rm -rf <path>"`).
 - **A project written for stock OpenFHE** builds against the VM's

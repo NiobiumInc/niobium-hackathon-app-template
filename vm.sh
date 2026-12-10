@@ -36,12 +36,13 @@ if [ "$1" = "--pull" ]; then
     exec rsync -az "$VM_HOST:$APP_Q/$(printf %q "$P")" "$(dirname "$P")/"
 fi
 
+# A top-level niobium-client/ (a vendored copy or submodule) never travels:
+# the VM's own prebuilt client is the only one used there.
 SYNC=(rsync -az --exclude .git --exclude .claude --exclude .agents --exclude .venv
-      --exclude vm.env --exclude-from=.gitignore)
+      --exclude vm.env --exclude /niobium-client/ --exclude-from=.gitignore)
 # Optional .vmignore: more paths that never travel in either direction, for
-# things git tracks but the VM does not need (a vendored niobium-client
-# submodule, large data, binaries built for this machine). Same syntax as
-# the simple patterns in .gitignore.
+# things git tracks but the VM does not need (large data, binaries built for
+# this machine). Same syntax as the simple patterns in .gitignore.
 [ -f .vmignore ] && SYNC+=(--exclude-from=.vmignore)
 
 # 1. Copy source to the VM. Anything there that is neither in this folder nor
